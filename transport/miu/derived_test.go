@@ -132,15 +132,15 @@ func TestClientInitialScheme(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := c.scheme.Load(); string(got.raw) != vs[0].Scheme.Text {
+	if got := c.currentPadding(); string(got.raw) != vs[0].Scheme.Text {
 		t.Fatalf("initial scheme %q", got.raw)
 	}
 	other, err := NewClient(ClientConfig{PSK: vs[1].PSK, Dial: noDial})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if other.scheme.Load().md5 != vs[1].Scheme.MD5 {
-		t.Fatalf("second PSK: %q", other.scheme.Load().raw)
+	if other.currentPadding().md5 != vs[1].Scheme.MD5 {
+		t.Fatalf("second PSK: %q", other.currentPadding().raw)
 	}
 
 	const explicit = "stop=2\n0=30-30\n1=128-160"
@@ -148,7 +148,7 @@ func TestClientInitialScheme(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := c.scheme.Load(); string(got.raw) != explicit {
+	if got := c.currentPadding(); string(got.raw) != explicit {
 		t.Fatalf("configured scheme not used: %q", got.raw)
 	}
 	if _, err := NewClient(ClientConfig{PSK: vs[0].PSK, Dial: noDial, PaddingScheme: "not-a-scheme"}); err == nil {
@@ -173,19 +173,19 @@ func TestClientRemembersUpdatedScheme(t *testing.T) {
 	first, _ := net.Pipe()
 	l := newLane(first, false, false)
 	l.client = c // as dial does
-	l.scheme.Store(c.scheme.Load())
+	l.scheme.Store(c.currentPadding())
 	if err := l.control(frUpdatePadding, []byte("not-a-scheme")); err != nil {
 		t.Fatal(err)
 	}
-	if c.scheme.Load().md5 != v.Scheme.MD5 || l.scheme.Load().md5 != v.Scheme.MD5 {
+	if c.currentPadding().md5 != v.Scheme.MD5 || l.scheme.Load().md5 != v.Scheme.MD5 {
 		t.Fatal("a broken update replaced the scheme")
 	}
 	const update = "stop=2\n0=7-7\n1=128-160"
 	if err := l.control(frUpdatePadding, []byte(update)); err != nil {
 		t.Fatal(err)
 	}
-	if string(l.scheme.Load().raw) != update || string(c.scheme.Load().raw) != update {
-		t.Fatalf("update not taken: lane %q, client %q", l.scheme.Load().raw, c.scheme.Load().raw)
+	if string(l.scheme.Load().raw) != update || string(c.currentPadding().raw) != update {
+		t.Fatalf("update not taken: lane %q, client %q", l.scheme.Load().raw, c.currentPadding().raw)
 	}
 	l.close()
 
@@ -227,6 +227,7 @@ func TestClientRemembersUpdatedScheme(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer next.close()
+	next.flushPrefixLocked() // the header is held back until the lane's first write
 	h := <-got
 	if h.err != nil {
 		t.Fatal(h.err)

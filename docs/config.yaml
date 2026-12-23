@@ -1749,7 +1749,7 @@ proxies: # socks5
     #   public-key: xxxx
     #   short-id: xxxx
     # idle-session-timeout: 30 # seconds
-    # min-idle-session: 2
+    # min-idle-session: 1
 
   # trusttunnel
   - name: trusttunnel

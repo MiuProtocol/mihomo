@@ -10,26 +10,16 @@ import (
 
 // The padding scheme uses the AnyTLS text format: newline separated key=value pairs.
 //
-//	stop=N                         the first N packets are shaped, later ones are not
+//	stop=N                         packets numbered below N are shaped, later ones are not
 //	<idx>=<a>-<b>[,c,<a>-<b>...]   packet idx is cut into TLS records with a random length in each range;
 //	                               "c" means: stop here if the payload has run out
 //
-// Both sides start from the scheme derived from the PSK (derived.go) unless one is configured; the server
-// pushes its own when the md5 differs and the client keeps the last one pushed.
+// Both sides start from the scheme derived from the PSK (derivePaddingScheme); the server pushes its own
+// when the md5 differs.
 
 const checkMark = -1
 
-const (
-	// derivedProfileSalt / Info / Block / Budget are the HKDF parameters and
-	// per-PSK budget used by derivePaddingScheme.
-	derivedProfileSalt   = "miu/v2/padding-profile/salt"
-	derivedProfileInfo   = "miu/v2/padding-profile/v1/psk-only"
-	derivedProfileBlock  = 128
-	derivedProfileBudget = 1984
-)
-
-// DefaultPaddingScheme is the AnyTLS default scheme. A new lane holds it only until the derived or
-// configured scheme is stored.
+// DefaultPaddingScheme is a fixed scheme, for a client that does not derive one from the PSK.
 const DefaultPaddingScheme = `stop=8
 0=30-30
 1=100-400
